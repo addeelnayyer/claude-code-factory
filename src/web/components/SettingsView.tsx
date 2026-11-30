@@ -1,6 +1,4 @@
 import { useEffect, useState } from "react";
-import { PAT_SETUP_COMMAND } from "../../server/ado/keychain.ts";
-import { PAT_SETUP_COMMAND as GITHUB_PAT_SETUP_COMMAND } from "../../server/github/keychain.ts";
 import { localDay, ROLLING_DAYS, sameScope, type CreationCutoff, type RollingDays } from "../../server/settings.ts";
 import { api, type Settings, type UnblockingStates, type UnblockingTypeOptions } from "../api.ts";
 import { enablePush, pushState, type PushState } from "../push.ts";
@@ -25,6 +23,7 @@ export function SettingsView() {
   const [cutoffDate, setCutoffDate] = useState("");
   const [unblockingStates, setUnblockingStates] = useState<UnblockingStates>({});
   const [azLogin, setAzLogin] = useState("az login");
+  const [patSetup, setPatSetup] = useState<{ ado: string; github: string } | null>(null);
   const [saved, setSaved] = useState<Settings | null>(null);
   const [status, setStatus] = useState<{ ok: boolean; message: string } | null>(null);
 
@@ -46,7 +45,13 @@ export function SettingsView() {
   useEffect(() => {
     api.settings().then(show, err => setStatus({ ok: false, message: (err as Error).message }));
     api.chime().then(({ available }) => setChimeAvailable(available), () => {});
-    api.instance().then(({ azLogin }) => setAzLogin(azLogin), () => {});
+    api.instance().then(
+      ({ azLogin, patSetup }) => {
+        setAzLogin(azLogin);
+        setPatSetup(patSetup);
+      },
+      () => {},
+    );
   }, []);
 
   async function save(e: React.FormEvent) {
@@ -184,14 +189,14 @@ export function SettingsView() {
           <h2 className={SECTION_TITLE}>Signing in</h2>
           <p className="mt-(--gap) text-(--text-muted)">
             For Azure DevOps, the app uses your <code className={INLINE_CODE}>{azLogin}</code> session. Without one, it falls back
-            to a personal access token stored in the macOS Keychain:
+            to a personal access token kept in this machine's secret store, or set in the Instance's environment:
           </p>
-          <pre className={COMMAND}>{PAT_SETUP_COMMAND}</pre>
+          {patSetup && <pre className={COMMAND}>{patSetup.ado}</pre>}
           <p className="mt-(--gap-loose) text-(--text-muted)">
             For GitHub, it uses your <code className={INLINE_CODE}>gh auth login</code> session. Without one, it falls back to a
-            personal access token (with read access to issues) stored in the Keychain under its own name:
+            personal access token (with read access to issues) kept under its own name:
           </p>
-          <pre className={COMMAND}>{GITHUB_PAT_SETUP_COMMAND}</pre>
+          {patSetup && <pre className={COMMAND}>{patSetup.github}</pre>}
           <p className="mt-(--gap-loose) text-(--text-muted)">The app never signs in for you.</p>
         </section>
       </div>

@@ -129,7 +129,7 @@ export type TrackerGateways = Record<Tracker, TrackerGateway>;
 
 /**
  * How the board signs in to a Tracker: the `az` CLI's sign-in (ADO) or the `gh` CLI's (GitHub), or the Tracker's PAT kept in
- * the Keychain.
+ * the OS secret store or the Instance's environment.
  */
 export type CredentialSource = "az" | "gh" | "pat";
 

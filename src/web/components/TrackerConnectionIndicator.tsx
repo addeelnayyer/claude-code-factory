@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Hint } from "./Hint.tsx";
 import { cn } from "@/lib/utils";
 
-const SOURCES = { az: "through az", gh: "through gh", pat: "through the Keychain PAT" } as const;
+const SOURCES = { az: "through az", gh: "through gh", pat: "through the PAT" } as const;
 /** How the Nav names each Tracker, where there's little room. */
 const SHORT_NAMES: Record<Tracker, string> = { ado: "ADO", github: "GitHub" };
 

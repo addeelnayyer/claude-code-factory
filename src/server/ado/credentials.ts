@@ -1,6 +1,7 @@
-import { cachedCredentials, keychainPat, PAT_REUSE_MS, runCommand, type CommandRunner, type Found } from "../credentials.ts";
+import { cachedCredentials, PAT_REUSE_MS, runCommand, type CommandRunner, type Found } from "../credentials.ts";
 import { TrackerError } from "../tracker.ts";
-import { KEYCHAIN_ACCOUNT, KEYCHAIN_SERVICE, PAT_SETUP_COMMAND } from "./keychain.ts";
+import { createPatStore, type PatStore } from "../pat-store.ts";
+import { ADO_PAT } from "./pat.ts";
 
 export type { CommandRunner, Credential, CredentialProvider } from "../credentials.ts";
 
@@ -15,10 +16,10 @@ export function azLoginCommand() {
 
 /**
  * Returns an Authorization header for ADO: an `az` CLI token when `az` is logged in, otherwise a PAT
- * from the macOS Keychain. `az` tokens are cached until shortly before they expire, PATs for a few minutes,
+ * from the OS secret store or the environment. `az` tokens are cached until shortly before they expire, PATs for a few minutes,
  * and concurrent callers share one lookup.
  */
-export function createCredentialProvider(run: CommandRunner = runCommand) {
+export function createCredentialProvider(run: CommandRunner = runCommand, pats: PatStore = createPatStore({ run })) {
   async function fromAz(): Promise<Found | null> {
     const res = await run(["az", "account", "get-access-token", "--resource", ADO_RESOURCE, "--output", "json"]);
     if (res.exitCode !== 0) return null;
@@ -26,7 +27,7 @@ export function createCredentialProvider(run: CommandRunner = runCommand) {
     try {
       token = JSON.parse(res.stdout);
     } catch {
-      return null; // unexpected az output: fall back to the Keychain
+      return null; // unexpected az output: fall back to the PAT
     }
     const { accessToken, expires_on } = token;
     if (!accessToken) return null;
@@ -37,9 +38,9 @@ export function createCredentialProvider(run: CommandRunner = runCommand) {
   return cachedCredentials(async () => {
     const az = await fromAz();
     if (az) return az;
-    const pat = await keychainPat(run, KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT);
+    const pat = await pats.find(ADO_PAT);
     if (!pat) {
-      throw new TrackerError(`Not signed in to Azure DevOps. Run \`${azLoginCommand()}\`, or store a PAT with \`${PAT_SETUP_COMMAND}\`.`, "signed-out");
+      throw new TrackerError(`Not signed in to Azure DevOps. Run \`${azLoginCommand()}\`, or store a PAT with \`${pats.setupCommand(ADO_PAT)}\`.`, "signed-out");
     }
     return { credential: { authorization: `Basic ${Buffer.from(`:${pat}`).toString("base64")}`, source: "pat" }, expiresAt: Date.now() + PAT_REUSE_MS };
   });

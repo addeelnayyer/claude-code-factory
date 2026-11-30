@@ -100,7 +100,7 @@ export function createHttpAdoGateway(
     // ADO answers a bad credential with 401, or with a 203 sign-in page instead of JSON.
     if (res.status === 401 || res.status === 203) {
       credentials.invalidate();
-      throw new TrackerError(`Azure DevOps rejected the credentials (HTTP ${res.status}). Run \`${azLoginCommand()}\` or update the Keychain PAT.`, "rejected");
+      throw new TrackerError(`Azure DevOps rejected the credentials (HTTP ${res.status}). Run \`${azLoginCommand()}\` or update the PAT.`, "rejected");
     }
     const json = res.headers.get("content-type")?.includes("json") ? ((await res.json()) as T & { message?: string }) : null;
     if (res.status >= 500) throw new TrackerError(`Azure DevOps is unavailable (HTTP ${res.status}).`, "unreachable");

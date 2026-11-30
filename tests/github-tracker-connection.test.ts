@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { PAT_SETUP_COMMAND } from "../src/server/github/keychain.ts";
 import type { PushMessage } from "../src/server/push/sender.ts";
 import { createScratch } from "./support/git-repo.ts";
 import { createHarness, pollUntil, type Harness } from "./support/harness.ts";
+
+const PAT_SETUP_COMMAND = "security add-generic-password -U -s claude-code-factory-github -a github-pat -w";
 
 let h: Harness;
 let sse: Awaited<ReturnType<Harness["events"]>> | undefined;
@@ -82,7 +83,7 @@ describe("GitHub's Tracker Connection", () => {
     expect(await github()).toMatchObject({ condition: "connected", source: "gh", error: null, fixes: [] });
   });
 
-  test("is Connected through the Keychain PAT when that's what signed the call", async () => {
+  test("is Connected through the PAT when that's what signed the call", async () => {
     await setUp();
     h.github.source = "pat";
     await refresh();

@@ -48,6 +48,9 @@ import { commitWip, discard, readChanges } from "./stopped-changes.ts";
 import { NO_ORGANIZATION, NO_REPOSITORY, parseSettings, readSettings, writeSettings, type Settings } from "./settings.ts";
 import { createStickyNotifications, parseSubscription } from "./sticky-notifications.ts";
 import { createTrackerConnection } from "./tracker-connection.ts";
+import type { PatStore } from "./pat-store.ts";
+import { ADO_PAT } from "./ado/pat.ts";
+import { GITHUB_PAT } from "./github/pat.ts";
 import { createClaudeConnection } from "./claude-connection.ts";
 import type { SignInCheck } from "./claude/sign-in.ts";
 import { createUsageLimit, readUsageLimit } from "./usage-limit.ts";
@@ -70,6 +73,8 @@ export type AppDeps = {
   signIn: SignInCheck;
   push: PushSender;
   chime: ChimePlayer;
+  /** Where this machine keeps the Trackers' fallback PATs, for the commands that store one. */
+  pats: PatStore;
   instanceName?: string;
   minuteMs?: number;
   stop?: AbortSignal;
@@ -97,12 +102,13 @@ const jsonOf = <T extends object>(parse: (value: unknown) => T | { error: string
     return "error" in parsed ? c.json(parsed as { error: string }, 400) : (parsed as T);
   });
 
-export function createApp({ db, trackers: untracked, claude, proposer, models, signIn, push, chime: player, instanceName, minuteMs = 60_000, stop }: AppDeps) {
+export function createApp({ db, trackers: untracked, claude, proposer, models, signIn, push, chime: player, pats, instanceName, minuteMs = 60_000, stop }: AppDeps) {
   const events = new EventBus();
   const notifications = createStickyNotifications({ db, push, events, instanceName });
   events.subscribe(notifications.onEvent);
   // Every call to a Tracker, from here on, updates its Tracker Connection.
-  const connections = Object.fromEntries(TRACKERS.map(t => [t, createTrackerConnection({ tracker: t, events })])) as Record<Tracker, ReturnType<typeof createTrackerConnection>>;
+  const patSetup: Record<Tracker, string> = { ado: pats.setupCommand(ADO_PAT), github: pats.setupCommand(GITHUB_PAT) };
+  const connections = Object.fromEntries(TRACKERS.map(t => [t, createTrackerConnection({ tracker: t, events, patSetup: patSetup[t] })])) as Record<Tracker, ReturnType<typeof createTrackerConnection>>;
   const trackers: TrackerGateways = { ado: connections.ado.track(untracked.ado), github: connections.github.track(untracked.github, GITHUB_CALLS) };
   /**
    * Checks each Tracker the settings turn on, or point elsewhere, rather than waiting for the next Poll Interval, so a
@@ -231,7 +237,7 @@ export function createApp({ db, trackers: untracked, claude, proposer, models, s
       events.publish({ type: "board.changed", data: {} });
     })
 
-    .get("/api/instance", c => c.json({ name: instanceName ?? null, azLogin: azLoginCommand() }))
+    .get("/api/instance", c => c.json({ name: instanceName ?? null, azLogin: azLoginCommand(), patSetup }))
     .get("/manifest.webmanifest", async c => c.json(await manifestFor(instanceName), 200, { "content-type": "application/manifest+json" }))
 
     .get("/api/settings", c => c.json(readSettings(db)))

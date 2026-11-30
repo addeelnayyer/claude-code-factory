@@ -1,4 +1,5 @@
 import { createApp } from "../../src/server/app.ts";
+import { createPatStore, type PatStore } from "../../src/server/pat-store.ts";
 import { isActive, STARTED_SQL, type RunStatus } from "../../src/server/board.ts";
 import { openDatabase } from "../../src/server/db.ts";
 import { DEFAULT_CHIME_INTERVAL, type CreationCutoff } from "../../src/server/settings.ts";
@@ -29,12 +30,13 @@ export type Harness = Awaited<ReturnType<typeof createHarness>>;
  * The in-process app on a fresh SQLite database (in memory unless `dbPath` is given), with fake ADO and GitHub gateways, a
  * scripted fake Claude Runner, Allowlist Proposer, sign-in check (`signIn`, Connected unless a test says otherwise) and Model Source (`models`, if given, so a test can script it before the
  * board first asks), a Push Sender that records what it sends, and a Chime Player that counts what it plays (one that
- * can't play sound with `chimeUnavailable`); `instanceName` names the Instance, and `minuteMs` shortens a minute so the
+ * can't play sound with `chimeUnavailable`), and the PAT store whose setup commands the board shows (`pats`, macOS's
+ * Keychain unless a test says otherwise; it never runs a command); `instanceName` names the Instance, and `minuteMs` shortens a minute so the
  * board polls its Trackers, and chimes again, within a test.
  * Tests talk to it only through HTTP requests and the SSE stream; `app` is there for the flow tests, which serve it to a browser.
  */
 export async function createHarness(
-  opts: { dbPath?: string; instanceName?: string; minuteMs?: number; models?: FakeModelSource; chimeUnavailable?: boolean } = {},
+  opts: { dbPath?: string; instanceName?: string; minuteMs?: number; models?: FakeModelSource; chimeUnavailable?: boolean; pats?: PatStore } = {},
 ) {
   const db = openDatabase(opts.dbPath ?? ":memory:");
   const ado = new FakeAdoGateway();
@@ -55,6 +57,7 @@ export async function createHarness(
     signIn,
     push,
     chime,
+    pats: opts.pats ?? createPatStore({ run: async () => ({ exitCode: 1, stdout: "" }), platform: "darwin" }),
     instanceName: opts.instanceName,
     minuteMs: opts.minuteMs,
     stop: stopPolling.signal,

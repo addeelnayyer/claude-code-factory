@@ -1,0 +1,30 @@
+# Typechecks and tests on macOS and Linux, the two platforms the board runs on (Windows runs it inside WSL2, as Linux:
+# ADR 0016). The flow tests drive Chromium, so they run on Linux only, where runner minutes are cheapest.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      # Some tests commit in throwaway repositories, which needs an identity.
+      - run: git config --global user.name ci && git config --global user.email ci@example.com
+      - run: bun run typecheck
+      - run: bun test
+      - if: runner.os == 'Linux'
+        run: bunx playwright install --with-deps --no-shell chromium
+      - if: runner.os == 'Linux'
+        run: bun run test:flows

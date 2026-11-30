@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { serveStatic } from "hono/bun";
 import { createHttpAdoGateway } from "./ado/http-gateway.ts";
-import { createAfplayChimePlayer } from "./afplay-chime-player.ts";
+import { createSoundChimePlayer } from "./chime-player.ts";
 import { createHttpGitHubGateway } from "./github/http-gateway.ts";
 import { createApp } from "./app.ts";
 import { createClaudeAllowlistProposer } from "./claude/claude-proposer.ts";
@@ -12,8 +12,15 @@ import { createCliModelSource } from "./claude/cli-models.ts";
 import { createCliClaudeRunner } from "./claude/cli-runner.ts";
 import { createCliSignInCheck } from "./claude/sign-in.ts";
 import { openDatabase } from "./db.ts";
+import { createPatStore } from "./pat-store.ts";
 import { createWebPushSender } from "./push/web-push-sender.ts";
 import { startServer } from "./server.ts";
+
+// Native Windows has no SIGINT for Stop to send Claude, among other gaps (ADR 0016); there it runs inside WSL2.
+if (process.platform === "win32") {
+  console.error("claude-code-factory runs on macOS and Linux. On Windows, run it inside WSL2: see \"Windows (WSL2)\" in README.md.");
+  process.exit(1);
+}
 
 const instanceName = process.env.CCF_INSTANCE_NAME || undefined;
 const repoRoot = join(import.meta.dir, "../..");
@@ -30,7 +37,8 @@ const app = createApp({
   models: createCliModelSource(),
   signIn: createCliSignInCheck(),
   push: createWebPushSender(db),
-  chime: createAfplayChimePlayer(),
+  chime: createSoundChimePlayer(),
+  pats: createPatStore(),
   instanceName,
 });
 const webRoot = join(repoRoot, "dist/web");

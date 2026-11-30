@@ -179,7 +179,7 @@ _Avoid_: Archive, acknowledge, mark done
 ### Setup
 
 **Tracker Connection**:
-How the board is signed in to one enabled Tracker, shown on every view. It is Connected (through the `az` or `gh` sign-in, or a personal access token kept in the Keychain), Signed out (none of these), or Refused (signed in, but the Tracker rejects the sign-in or can't be reached). It is updated by every call the board makes to the Tracker, including each Poll Interval check, and by Check again; losing it raises a Sticky Notification once. The board shows the command that fixes it but never signs in on the user's behalf.
+How the board is signed in to one enabled Tracker, shown on every view. It is Connected (through the `az` or `gh` sign-in, or a personal access token: the Instance's own, else the one all Instances share), Signed out (none of these), or Refused (signed in, but the Tracker rejects the sign-in or can't be reached). It is updated by every call the board makes to the Tracker, including each Poll Interval check, and by Check again; losing it raises a Sticky Notification once. The board shows the command that fixes it but never signs in on the user's behalf.
 _Avoid_: Auth status, login, health
 
 **Claude Connection**:
@@ -187,5 +187,5 @@ How an Instance is signed in to its Claude Code account, shown on every view. It
 _Avoid_: Auth status, login, Claude account
 
 **Instance**:
-One running orchestrator with its own name, Claude Code account, Azure DevOps sign-in, board and address. Pipelines, Settings, Runs and notifications belong to one Instance and are never shared. All Instances share the user's GitHub sign-in and Keychain personal access tokens, so they see the same GitHub Work Items; each reaches Azure DevOps through its own sign-in, or through the shared token when it has none. The user keeps each Work Item in only one Instance.
+One running orchestrator with its own name, Claude Code account, Azure DevOps sign-in, board and address. Pipelines, Settings, Runs and notifications belong to one Instance and are never shared. All Instances share the user's GitHub sign-in and personal access tokens, so they see the same GitHub Work Items, unless an Instance has a token of its own, which it uses instead; each reaches Azure DevOps through its own sign-in, or through the shared token when it has none. The user keeps each Work Item in only one Instance.
 _Avoid_: Profile, tenant, account

@@ -1,9 +1,7 @@
 // The Tracker Connection: how the board is signed in to one Tracker, as the latest call to it found. Every call the board
 // makes to the Tracker goes through `track`, so the connection is never older than the latest call.
 import { azLoginCommand } from "./ado/credentials.ts";
-import { PAT_SETUP_COMMAND as ADO_PAT_SETUP_COMMAND } from "./ado/keychain.ts";
 import type { EventBus } from "./events.ts";
-import { PAT_SETUP_COMMAND as GITHUB_PAT_SETUP_COMMAND } from "./github/keychain.ts";
 import { TrackerError, type CredentialSource, type Tracker, type TrackerGateway } from "./tracker.ts";
 
 export type ConnectionCondition = "connected" | "signed-out" | "refused";
@@ -24,22 +22,21 @@ export type TrackerConnection = {
   fixes: string[];
 };
 
-/** Each Tracker's commands for signing in: through its CLI, or by storing a PAT in the Keychain. */
-const SIGN_INS: Record<Tracker, { cli: () => string; pat: string }> = {
-  ado: { cli: azLoginCommand, pat: ADO_PAT_SETUP_COMMAND },
-  github: { cli: () => "gh auth login", pat: GITHUB_PAT_SETUP_COMMAND },
-};
+/** Each Tracker's command for signing in through its CLI. */
+const CLI_SIGN_INS: Record<Tracker, () => string> = { ado: azLoginCommand, github: () => "gh auth login" };
 
-/** The commands that fix the failure: signing in again with whichever credential the Tracker rejected, or either when there's none. */
-function fixesFor(tracker: Tracker, error: TrackerError, source: CredentialSource | null): string[] {
-  const { cli: signIn, pat } = SIGN_INS[tracker];
-  const cli = signIn();
+/**
+ * The commands that fix the failure: signing in again with whichever credential the Tracker rejected, or either when
+ * there's none. `pat` stores a PAT where this machine keeps it.
+ */
+function fixesFor(tracker: Tracker, pat: string, error: TrackerError, source: CredentialSource | null): string[] {
+  const cli = CLI_SIGN_INS[tracker]();
   if (error.kind === "unreachable") return [];
   if (error.kind === "rejected" && source) return [source === "pat" ? pat : cli];
   return [cli, pat];
 }
 
-export function createTrackerConnection({ tracker, events }: { tracker: Tracker; events: EventBus }) {
+export function createTrackerConnection({ tracker, events, patSetup }: { tracker: Tracker; events: EventBus; patSetup: string }) {
   let connection: TrackerConnection = { tracker, condition: null, source: null, checkedAt: null, error: null, fixes: [] };
 
   function update(next: Omit<TrackerConnection, "tracker" | "checkedAt">) {
@@ -55,7 +52,7 @@ export function createTrackerConnection({ tracker, events }: { tracker: Tracker;
     if (error !== undefined && !(error instanceof TrackerError)) return;
     const source = error?.kind === "signed-out" ? null : gateway.signedInWith();
     if (!error?.kind) return update({ condition: "connected", source, error: null, fixes: [] });
-    update({ condition: error.kind === "signed-out" ? "signed-out" : "refused", source, error: error.message, fixes: fixesFor(tracker, error, source) });
+    update({ condition: error.kind === "signed-out" ? "signed-out" : "refused", source, error: error.message, fixes: fixesFor(tracker, patSetup, error, source) });
   }
 
   return {

@@ -111,7 +111,7 @@ export function createHttpGitHubGateway(
     const json = res.headers.get("content-type")?.includes("json") ? ((await res.json()) as T & { message?: string }) : null;
     if (res.status === 401) {
       credentials.invalidate();
-      throw new TrackerError("GitHub rejected the credentials (HTTP 401). Run `gh auth login` or update the Keychain PAT.", "rejected");
+      throw new TrackerError("GitHub rejected the credentials (HTTP 401). Run `gh auth login` or update the PAT.", "rejected");
     }
     if (res.status >= 500) throw new TrackerError(`GitHub is unavailable (HTTP ${res.status}).`, "unreachable");
     // GitHub answers a missing scope or an exhausted rate limit with 403 (or 429).

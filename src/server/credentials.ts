@@ -2,29 +2,23 @@
 import type { CredentialSource } from "./tracker.ts";
 
 export type Credential = { authorization: string; source: CredentialSource };
-export type CommandRunner = (cmd: string[]) => Promise<{ exitCode: number; stdout: string }>;
+/** Runs `cmd`, ending it after `timeoutMs` when given; a command that isn't installed exits 127. */
+export type CommandRunner = (cmd: string[], opts?: { timeoutMs?: number }) => Promise<{ exitCode: number; stdout: string }>;
 /** A credential, and when to stop reusing it. */
 export type Found = { credential: Credential; expiresAt: number };
 
-// How long to reuse a Keychain PAT (or the knowledge that the CLI is signed out) before checking again.
+// How long to reuse a PAT (or the knowledge that the CLI is signed out) before checking again.
 export const PAT_REUSE_MS = 5 * 60_000;
 
-export const runCommand: CommandRunner = async cmd => {
+export const runCommand: CommandRunner = async (cmd, { timeoutMs } = {}) => {
   try {
-    const proc = Bun.spawn(cmd, { stdout: "pipe", stderr: "ignore" });
+    const proc = Bun.spawn(cmd, { stdout: "pipe", stderr: "ignore", timeout: timeoutMs });
     const stdout = await new Response(proc.stdout).text();
     return { exitCode: await proc.exited, stdout };
   } catch {
     return { exitCode: 127, stdout: "" }; // command not installed
   }
 };
-
-/** The PAT stored in the macOS Keychain under `service` and `account`, or null when there's none. */
-export async function keychainPat(run: CommandRunner, service: string, account: string): Promise<string | null> {
-  const res = await run(["security", "find-generic-password", "-s", service, "-a", account, "-w"]);
-  const pat = res.stdout.trim();
-  return res.exitCode !== 0 || !pat ? null : pat;
-}
 
 /**
  * Caches what `lookUp` finds until it expires, and shares one lookup between concurrent callers. `lookUp` throws

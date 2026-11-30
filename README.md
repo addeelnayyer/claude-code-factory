@@ -16,7 +16,7 @@ It has two main screens:
 
 ## Prerequisites
 
-- **macOS**. It keeps tokens in the macOS Keychain, and `scripts/service.sh` uses launchd. The rest is plain Bun and git.
+- **macOS or Linux**. On Windows, run it inside WSL2 (see [Windows (WSL2)](#windows-wsl2)); it refuses to start on Windows itself.
 - [**Bun**](https://bun.sh) 1.2 or later.
 - The [**`claude` CLI**](https://docs.claude.com/en/docs/claude-code/setup) on your `PATH`, signed in (run `claude` once and log in).
 - **git**, and a local clone of each repository you want Claude to work in.
@@ -36,6 +36,15 @@ For development, `bun run dev` runs the API (port 4317, restarting on change) an
 
 Data lives in `data/claude-code-factory.sqlite` (override the folder with `CCF_DATA_DIR`). Delete it to start afresh.
 
+## Windows (WSL2)
+
+On Windows the board runs inside [WSL2](https://learn.microsoft.com/windows/wsl/install), exactly as on Linux, and you open it from a Windows browser at http://127.0.0.1:4317 (WSL forwards localhost). Native Windows isn't supported: there Stop couldn't let Claude wind down before ending it ([ADR 0016](docs/adr/0016-windows-through-wsl2-not-native.md)).
+
+- Install `bun`, `claude`, `git`, `gh` and `az` **inside** WSL. The Windows ones, reachable under `/mnt/c`, won't work.
+- Keep your clones and each Repo Binding's worktree root on the WSL filesystem (under `~`), not under `/mnt/c`, which is slow and loses file modes and case.
+- For `scripts/service.sh`, turn on systemd: add `[boot]` and `systemd=true` to `/etc/wsl.conf`, then run `wsl --shutdown` from Windows. Instances start when WSL does, not at Windows sign-in.
+- WSL usually has no Secret Service, so keep a fallback PAT in the Instance's own environment (below).
+
 ## First run
 
 1. **Settings**: list your GitHub repositories as `owner/repo`, and/or set your Azure DevOps organization and projects.
@@ -50,14 +59,16 @@ Data lives in `data/claude-code-factory.sqlite` (override the folder with `CCF_D
 
 ## Run it as a service
 
-`scripts/service.sh` runs two Instances as launchd agents, started at login and restarted if they die, from this checkout's built PWA:
+`scripts/service.sh` runs two Instances as services (launchd agents on macOS, systemd user units on Linux), started at login and restarted if they die, from this checkout's built PWA:
 
-| Instance | Address | Claude Code config | Azure CLI folder | Data |
-|---|---|---|---|---|
-| `work` | http://127.0.0.1:4317 | `~/.claude-work` | `~/.azure-work` | `~/Library/Application Support/claude-code-factory/work/` |
-| `personal` | http://127.0.0.1:4318 | `~/.claude-personal` | `~/.azure-personal` | `~/Library/Application Support/claude-code-factory/personal/` |
+| Instance | Address | Claude Code config | Azure CLI folder |
+|---|---|---|---|
+| `work` | http://127.0.0.1:4317 | `~/.claude-work` | `~/.azure-work` |
+| `personal` | http://127.0.0.1:4318 | `~/.claude-personal` | `~/.azure-personal` |
 
-Each Instance runs Claude as the account signed in to its config dir (`CLAUDE_CONFIG_DIR=~/.claude-work claude` to sign in), and uses the Azure DevOps sign-in in its Azure CLI folder (`AZURE_CONFIG_DIR=~/.azure-work az login` to sign in); `install` stops until both folders exist. Each shows its name in the window title, the sidebar, the installed app's name and its notifications. All share your `gh` sign-in, Keychain PATs and git setup, so they can see the same GitHub Work Items: keep each Work Item in one Instance's Pipelines, and give each Instance's Repo Bindings their own worktree root (e.g. `…/worktrees-work` and `…/worktrees-personal`).
+Each Instance keeps its data in `~/Library/Application Support/claude-code-factory/<instance>/` on macOS, and in `~/.local/share/claude-code-factory/<instance>/` on Linux.
+
+Each Instance runs Claude as the account signed in to its config dir (`CLAUDE_CONFIG_DIR=~/.claude-work claude` to sign in), and uses the Azure DevOps sign-in in its Azure CLI folder (`AZURE_CONFIG_DIR=~/.azure-work az login` to sign in); `install` stops until both folders exist. Each shows its name in the window title, the sidebar, the installed app's name and its notifications. All share your `gh` sign-in, the PATs in the OS secret store (unless one has its own) and git setup, so they can see the same GitHub Work Items: keep each Work Item in one Instance's Pipelines, and give each Instance's Repo Bindings their own worktree root (e.g. `…/worktrees-work` and `…/worktrees-personal`).
 
 An Instance installed before it had an Azure CLI folder stays on `~/.azure` until you run `install` for it again. To keep an existing sign-in and its `az` extensions, copy that folder first (`cp -R ~/.azure ~/.azure-work`).
 
@@ -66,19 +77,29 @@ scripts/service.sh install work        # stop `bun start` first; moves data/clau
 scripts/service.sh install personal
 scripts/service.sh restart             # after pulling changes: installs dependencies, builds once, restarts every installed Instance
 scripts/service.sh status
-scripts/service.sh logs personal       # ~/Library/Logs/claude-code-factory/personal.log
+scripts/service.sh logs personal       # ~/Library/Logs/claude-code-factory/personal.log on macOS, journalctl on Linux
 scripts/service.sh uninstall personal  # keeps its data
 ```
 
-The agent keeps the `PATH` of the shell you installed it from, so reinstall if `bun`, `claude`, `az`, `gh` or `git` move. Without the script, `CCF_INSTANCE_NAME` names an Instance.
+On Linux, a user unit runs only while you're signed in unless you run `loginctl enable-linger` once.
+
+The service keeps the `PATH` of the shell you installed it from, so reinstall if `bun`, `claude`, `az`, `gh` or `git` move. Without the script, `CCF_INSTANCE_NAME` names an Instance.
 
 ## Signing in to Azure DevOps
 
-The app uses the `az login` session in the Instance's Azure CLI folder, or in `~/.azure` when it runs without the script. Without one, it falls back to a PAT in the macOS Keychain, which every Instance shares:
+The app uses the `az login` session in the Instance's Azure CLI folder, or in `~/.azure` when it runs without the script. Without one, it falls back to a PAT kept in the OS secret store, which every Instance shares. On macOS that's the Keychain:
 
 ```bash
-security add-generic-password -s claude-code-factory -a ado-pat -w
+security add-generic-password -U -s claude-code-factory -a ado-pat -w
 ```
+
+On Linux it's the Secret Service (GNOME Keyring, KWallet), through `secret-tool` from `libsecret-tools`:
+
+```bash
+secret-tool store --label=claude-code-factory service claude-code-factory account ado-pat
+```
+
+To give one Instance a token of its own, or where there's no secret store, set `CCF_ADO_PAT` in the Instance's environment; it comes before the shared one. An Instance that `scripts/service.sh` runs on Linux reads its environment from `~/.config/claude-code-factory/<instance>.env` (lines like `CCF_ADO_PAT=…`; `chmod 600` it), so restart it after changing that file. **Settings** shows the command for the machine the board runs on.
 
 Then set the organization and projects under **Settings**.
 
@@ -88,11 +109,19 @@ Changing a Work Item's State, from its drawer or by moving it into a Status Buck
 
 List repositories as `owner/repo` (on github.com) under **Settings** to turn GitHub on. The Backlog then holds your open issues assigned to you from them (never pull requests) next to any Azure DevOps Work Items, each card marked with its Tracker. Azure DevOps is on only while an organization is set, so a GitHub-only board leaves it empty. A GitHub Repo Binding is for one of those repositories, and its clone must have a remote pointing at it on github.com (HTTPS or SSH); its Pipelines take only that repository's issues, and `{workItem}` in their Prompts becomes the issue's URL.
 
-The app uses your `gh` CLI sign-in (`gh auth login`; it runs `gh auth token`). Without one, it falls back to a PAT kept in the macOS Keychain under its own name:
+The app uses your `gh` CLI sign-in (`gh auth login`; it runs `gh auth token`). Without one, it falls back to a PAT kept under its own name, in the Keychain on macOS:
 
 ```bash
 security add-generic-password -U -s claude-code-factory-github -a github-pat -w
 ```
+
+in the Secret Service on Linux:
+
+```bash
+secret-tool store --label=claude-code-factory-github service claude-code-factory-github account github-pat
+```
+
+or, as the Instance's own, in `CCF_GITHUB_PAT` in its environment, as for Azure DevOps.
 
 A fine-grained PAT needs access to **Issues** on the listed repositories, read and write once you close or reopen issues or post Runs' results as comments; a classic one, the `repo` scope for private repositories. The app never runs `gh auth login` or `az login` itself.
 

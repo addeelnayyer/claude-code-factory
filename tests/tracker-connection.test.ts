@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { PAT_SETUP_COMMAND } from "../src/server/ado/keychain.ts";
+import { createPatStore, type PatStore } from "../src/server/pat-store.ts";
 import type { PushMessage } from "../src/server/push/sender.ts";
 import { join } from "node:path";
 import { createScratch } from "./support/git-repo.ts";
@@ -18,11 +18,12 @@ afterEach(async () => {
 
 const SUBSCRIPTION = { endpoint: "https://push.example/sub-1", keys: { p256dh: "BKey", auth: "secret" } };
 const SIGNED_OUT = "Not signed in to Azure DevOps.";
+const PAT_SETUP_COMMAND = "security add-generic-password -U -s claude-code-factory -a ado-pat -w";
 const REJECTED = "Azure DevOps rejected the credentials (HTTP 401).";
 
 /** ADO configured with project Web holding Work Item #1, the browser subscribed to push, and the app open on the SSE stream. */
-async function setUp({ instanceName }: { instanceName?: string } = {}) {
-  h = await createHarness({ instanceName });
+async function setUp({ instanceName, pats }: { instanceName?: string; pats?: PatStore } = {}) {
+  h = await createHarness({ instanceName, pats });
   h.ado.add({ id: 1, title: "Login page", type: "User Story", state: "Active", project: "Web" });
   await h.configure(["Web"]);
   expect((await h.post("/api/push/subscriptions", SUBSCRIPTION)).status).toBe(201);
@@ -82,6 +83,13 @@ describe("The Tracker Connection", () => {
     h.ado.failWith(SIGNED_OUT, "signed-out");
     expect((await refresh()).status).toBe(502);
     expect(await ado()).toMatchObject({ condition: "signed-out", source: null, error: SIGNED_OUT, fixes: ["az login", PAT_SETUP_COMMAND] });
+  });
+
+  test("on Linux without a Secret Service, is fixed by setting the PAT in the Instance's environment", async () => {
+    await setUp({ pats: createPatStore({ run: async () => ({ exitCode: 1, stdout: "" }), platform: "linux", env: {}, has: () => false }) });
+    h.ado.failWith(SIGNED_OUT, "signed-out");
+    await refresh();
+    expect((await ado()).fixes).toEqual(["az login", "export CCF_ADO_PAT=<your token>"]);
   });
 
   test("is Refused when ADO rejects the az sign-in, fixed by az login", async () => {
