@@ -93,8 +93,12 @@ describe("A Run that finishes", () => {
 
   test("advances its Work Item live on the board", async () => {
     const [analyze] = await setUp(["Analyze", "=Closed"]);
+    // Held, so the advance can't land among the move's own board changes.
+    h.claude.hold();
     await move(1, analyze!);
+    const run = await h.claude.nextRun();
     await sse!.take("board.changed");
+    run.succeed();
     await h.arrivesIn(1, "Closed");
     expect((await sse!.take("board.changed", 50)).length).toBeGreaterThan(0);
   });
