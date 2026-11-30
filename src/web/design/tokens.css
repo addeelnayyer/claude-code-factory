@@ -1,0 +1,306 @@
+/*
+ * The redesign's design tokens (ADRs 0011, 0014, 0015), in two layers. See docs/design/README.md.
+ *
+ * 1. Primitives: raw values. Colour ramps, type sizes, the 4px spacing grid, radii, Instance hues. Nothing outside this
+ *    file reads them.
+ * 2. Semantic roles: what components read. Surface, text, border, focus, selection, one role per status, density and
+ *    Instance identity. A role reads primitives only, never another role, so a colour changes in one place.
+ *
+ * The UI is dark-only: these sit on :root, with no theme class or toggle. They are plain custom properties, not Tailwind
+ * theme values, so they generate no utilities and change nothing until a component reads them. Their names are kept
+ * clear of shadcn's (`--border`, `--ring`, …) and Tailwind's (`--color-*`, `--text-*`, `--radius-*`, `--spacing`).
+ */
+:root {
+  /* ---------- Primitives ---------- */
+
+  /* Slate: the console, darkest to lightest. */
+  --slate-950: #0b1315;
+  --slate-900: #12171d;
+  --slate-850: #1a2129;
+  --slate-800: #222b35;
+  --slate-700: #303c48;
+  --slate-500: #5a6672;
+  --slate-400: #8c99a6;
+  --slate-200: #d6dde4;
+  --slate-100: #eef2f5;
+
+  /* Paper and ink: Work Item strips only (ADR 0011). */
+  --paper: #ece4cd;
+  --paper-shade: #d9cfb3;
+  --ink: #1f1d19;
+  --ink-soft: #5e584b;
+
+  /* Strip paper and holder by Work Item type. The type is told by paper, never by a status colour (ADR 0015). */
+  --strip-story: #ece4cd;
+  --holder-story: #b89b5e;
+  --strip-bug: #f2cdc6;
+  --holder-bug: #c7584a;
+  --strip-feature: #ccdaec;
+  --holder-feature: #4e78b0;
+  --strip-task: #d5e3c6;
+  --holder-task: #5e8f48;
+  --strip-issue: #dfd6ea;
+  --holder-issue: #8a6cb0;
+  --strip-other: #dcdcd6;
+  --holder-other: #7d817f;
+  /* Inks written on a strip besides the black: the red of a stamp, the blue and brown of a pencilled note. */
+  --ink-stamp: #b23a2b;
+  --ink-blue: #2d4f86;
+  --ink-brown: #8a4a12;
+  /* A strip's lift off its bay. */
+  --lift-strip: 0 1px 0 rgb(0 0 0 / 0.5), 0 3px 8px -4px rgb(0 0 0 / 0.6);
+
+  /* Signal lamps. Amber (`--signal`) is read only by "needs you" roles. */
+  --signal: #f0b23a;
+  --phosphor: #79ddbf;
+  --radar: #6cc3e8;
+  --alarm: #e8644f;
+  --caution: #ee9550;
+
+  /* Instance hues (HSL hue angles), kept clear of the lamps' hues: alarm ~9, caution ~26, signal ~40, phosphor ~162,
+     radar ~198. A hash of the Instance name picks one (ADR 0014). */
+  --instance-hue-0: 95;
+  --instance-hue-1: 125;
+  --instance-hue-2: 230;
+  --instance-hue-3: 255;
+  --instance-hue-4: 280;
+  --instance-hue-5: 305;
+  --instance-hue-6: 330;
+  --instance-hue-7: 350;
+
+  /* Type faces and sizes. */
+  --face-sans: "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, sans-serif;
+  --face-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+  --face-stencil: "Big Shoulders Stencil Variable", "Arial Narrow", sans-serif;
+  --size-12: 12px;
+  --size-13: 13px;
+  --size-14: 14px;
+  --size-16: 16px;
+  --size-20: 20px;
+  --size-28: 28px;
+
+  /* The 4px spacing grid. */
+  --space-0: 0px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-14: 56px;
+
+  /* Radii. */
+  --corner-0: 0px;
+  --corner-1: 2px;
+  --corner-2: 4px;
+  --corner-3: 6px;
+  --corner-round: 9999px;
+
+  /* ---------- Semantic roles ---------- */
+
+  /* Surfaces. */
+  --surface: var(--slate-850);
+  --surface-sunken: var(--slate-900);
+  --surface-raised: var(--slate-800);
+  --surface-overlay: var(--slate-900);
+  --surface-scope: var(--slate-950);
+  --surface-strip: var(--paper);
+  /* The dimmed backdrop behind a dialog or Confirm. */
+  --scrim: color-mix(in srgb, var(--slate-950) 75%, transparent);
+
+  /* Text. */
+  --text: var(--slate-200);
+  --text-muted: var(--slate-400);
+  --text-faint: var(--slate-500);
+  /* A form's "Saved." after a save. Not a status, so not a `--status-*` role; a form's error reads `--error-text`. */
+  --text-saved: var(--phosphor);
+  /* A field's warning that doesn't block: a State some Work Item type lacks, a State still to pick. */
+  --text-warning: var(--caution);
+  --text-on-strip: var(--ink);
+  --text-on-strip-muted: var(--ink-soft);
+
+  /* Work Item strips (ADR 0011): the paper and holder that tell a Work Item's type, and what is written on them. Nothing
+     but a Work Item reads these. */
+  --strip-paper-story: var(--strip-story);
+  --strip-paper-bug: var(--strip-bug);
+  --strip-paper-feature: var(--strip-feature);
+  --strip-paper-task: var(--strip-task);
+  --strip-paper-issue: var(--strip-issue);
+  --strip-paper-other: var(--strip-other);
+  --strip-holder-story: var(--holder-story);
+  --strip-holder-bug: var(--holder-bug);
+  --strip-holder-feature: var(--holder-feature);
+  --strip-holder-task: var(--holder-task);
+  --strip-holder-issue: var(--holder-issue);
+  --strip-holder-other: var(--holder-other);
+  --strip-rule: color-mix(in srgb, var(--ink) 25%, transparent);
+  --strip-stamp: var(--ink-stamp);
+  --strip-note-lined-up: var(--ink-blue);
+  --strip-note-waiting: var(--ink-brown);
+  --strip-lift: var(--lift-strip);
+  /* The Run written under a strip in its Bucket. */
+  --strip-run: var(--slate-950);
+
+  /* Borders. */
+  --border-subtle: var(--slate-700);
+  --border-strong: var(--slate-500);
+
+  /* Actions: buttons by variant. None reads amber (ADR 0015): an answer to "needs you" is a primary button. */
+  --action-primary: var(--slate-200);
+  --action-primary-hover: var(--slate-100);
+  --action-primary-text: var(--slate-900);
+  --action-secondary-border: var(--slate-700);
+  --action-secondary-border-hover: var(--slate-500);
+  --action-secondary-hover: var(--slate-800);
+  --action-danger: var(--alarm);
+  --action-danger-hover: color-mix(in srgb, var(--alarm) 12%, transparent);
+  --action-danger-text: var(--slate-950);
+  --action-ghost-hover: var(--slate-800);
+  --action-disabled-opacity: 0.4;
+
+  /* Focus and selection: neutral foreground, never amber (ADR 0011). */
+  --focus-ring: var(--slate-200);
+  --selection-outline: var(--slate-200);
+  --selection-fill: color-mix(in srgb, var(--slate-200) 10%, transparent);
+  --selection-text: color-mix(in srgb, var(--slate-200) 30%, transparent);
+
+  /* Status: one role per row of ADR 0015's table. Lamp behaviour (steady, pulsing, none) is in docs/design/README.md. */
+  --status-run-waiting: var(--slate-500);
+  --status-run-running: var(--radar);
+  --status-run-awaiting-approval: var(--signal);
+  --status-run-awaiting-answer: var(--signal);
+  --status-run-finished: var(--phosphor);
+  --status-run-failed: var(--alarm);
+  --status-run-interrupted: var(--caution);
+  --status-run-stopped: var(--caution);
+  --status-bucket-enabled: var(--slate-400);
+  --status-bucket-disabled: var(--slate-700);
+  --status-allowlist-waiting: var(--signal);
+
+  /* Errors: an action that failed, or a screen that couldn't load. Not a status, but drawn in the alarm hue. */
+  --error-text: var(--alarm);
+  --error-surface: color-mix(in srgb, var(--alarm) 10%, transparent);
+
+  /* A diff's lines, in a Transcript's edits and the uncommitted changes: added in green, removed in red. Not a status. */
+  --diff-added: var(--phosphor);
+  --diff-added-surface: color-mix(in srgb, var(--phosphor) 10%, transparent);
+  --diff-removed: var(--alarm);
+  --diff-removed-surface: color-mix(in srgb, var(--alarm) 10%, transparent);
+  --diff-hunk: var(--radar);
+
+  /* A Work Item's type, by its holder colour, where it isn't a strip: a type mark or a row's edge (ADR 0011). */
+  --work-item-story: var(--holder-story);
+  --work-item-bug: var(--holder-bug);
+  --work-item-feature: var(--holder-feature);
+  --work-item-task: var(--holder-task);
+  --work-item-issue: var(--holder-issue);
+  --work-item-other: var(--holder-other);
+
+  /* A risky Allowlist pattern, in the alarm hue. */
+  --severity-high: var(--alarm);
+
+  /* Type roles (ADR 0014): 14px body, 13px dense lists, 12–13px monospace, 16px a Detail panel's title. */
+  --type-body: var(--size-14);
+  --type-dense: var(--size-13);
+  --type-mono: var(--size-12);
+  --type-label: var(--size-12);
+  --type-title: var(--size-16);
+  --type-heading: var(--size-20);
+  --type-plate: var(--size-28);
+  --typeface-body: var(--face-sans);
+  --typeface-code: var(--face-mono);
+  --typeface-plate: var(--face-stencil);
+
+  /* Density (ADR 0014): one density, 32px rows on the 4px grid. */
+  --row-height: var(--space-8);
+  --nav-rail-width: var(--space-14);
+
+  /* Gaps: the space between things, smallest to largest. A small inset (a chip's, a code box's) reads these too. */
+  --gap-tight: var(--space-1);
+  --gap: var(--space-2);
+  --gap-group: var(--space-3);
+  --gap-loose: var(--space-4);
+  --gap-field: var(--space-5);
+  --gap-section: var(--space-6);
+
+  /* Insets: the padding inside things, smallest to largest. */
+  --pad-row: var(--space-3);
+  --pad-panel: var(--space-4);
+  --pad-dialog: var(--space-5);
+  --pad-section: var(--space-6);
+  --pad-page: var(--space-8);
+  --pad-empty: var(--space-10);
+  --pad-scrim: var(--space-10);
+  --pad-dialog-close: var(--space-12);
+  --pad-select-indicator: var(--space-8);
+  --indent-list: var(--space-5);
+
+  /* Control and part sizes. */
+  --control-height-small: var(--space-6);
+  --header-height: var(--space-12);
+  --pill-height: var(--space-5);
+  --lamp-size: var(--space-2);
+  --spinner-size: var(--space-3);
+  --icon-size: var(--space-4);
+  --mark-width: var(--space-1);
+  --mark-height: var(--space-3);
+  --bar-height: var(--space-1);
+  --instance-square-size: var(--space-8);
+  --caret-width: var(--space-3);
+  --handoff-width: var(--space-5);
+  --file-status-width: var(--space-6);
+  --resize-handle-width: var(--space-2);
+  --detail-panel-gutter: var(--space-12);
+  --transcript-min-height: var(--space-14);
+  --toast-offset: var(--space-6);
+
+  /* A Work Item strip's own geometry (ADR 0011). */
+  --corner-strip: var(--corner-1);
+  --strip-holder-width: var(--space-1);
+  --strip-id-width: var(--space-14);
+  --strip-nudge-hover: var(--space-1);
+  --strip-nudge-selected: var(--space-2);
+
+  /* Radii. */
+  --corner-tag: var(--corner-1);
+  --corner-control: var(--corner-2);
+  --corner-panel: var(--corner-3);
+  --corner-pill: var(--corner-round);
+  --corner-lamp: var(--corner-round);
+
+  /* Connections (Claude and Tracker): a lost one needs you, so signed out is amber; refused is alarm. */
+  --status-connection-connected: var(--phosphor);
+  --status-connection-signed-out: var(--signal);
+  --status-connection-refused: var(--alarm);
+  --status-connection-unchecked: var(--slate-500);
+
+  /* The Inbox count: how many things need you. */
+  --status-inbox-count: var(--signal);
+  --status-inbox-count-text: var(--slate-950);
+
+  /* Usage Limit gauges: under 80%, from 80%, and limited or at the cap. */
+  --usage-under: var(--phosphor);
+  --usage-near: var(--caution);
+  --usage-limited: var(--alarm);
+  --usage-track: var(--slate-800);
+  --usage-mark: var(--slate-500);
+
+  /* Instance identity (ADR 0014): neutral until the app sets `data-instance-hue` on <html> from the Instance name. */
+  --instance-band: var(--slate-500);
+  --instance-chrome: var(--slate-900);
+  --instance-text: var(--slate-100);
+  --nav-width: calc(var(--space-14) * 4);
+}
+
+/* An Instance hue colours its band and initial square, and the window chrome (the PWA's theme-color). */
+[data-instance-hue="0"] { --instance-band: hsl(var(--instance-hue-0) 45% 42%); --instance-chrome: hsl(var(--instance-hue-0) 45% 22%); }
+[data-instance-hue="1"] { --instance-band: hsl(var(--instance-hue-1) 45% 42%); --instance-chrome: hsl(var(--instance-hue-1) 45% 22%); }
+[data-instance-hue="2"] { --instance-band: hsl(var(--instance-hue-2) 45% 42%); --instance-chrome: hsl(var(--instance-hue-2) 45% 22%); }
+[data-instance-hue="3"] { --instance-band: hsl(var(--instance-hue-3) 45% 42%); --instance-chrome: hsl(var(--instance-hue-3) 45% 22%); }
+[data-instance-hue="4"] { --instance-band: hsl(var(--instance-hue-4) 45% 42%); --instance-chrome: hsl(var(--instance-hue-4) 45% 22%); }
+[data-instance-hue="5"] { --instance-band: hsl(var(--instance-hue-5) 45% 42%); --instance-chrome: hsl(var(--instance-hue-5) 45% 22%); }
+[data-instance-hue="6"] { --instance-band: hsl(var(--instance-hue-6) 45% 42%); --instance-chrome: hsl(var(--instance-hue-6) 45% 22%); }
+[data-instance-hue="7"] { --instance-band: hsl(var(--instance-hue-7) 45% 42%); --instance-chrome: hsl(var(--instance-hue-7) 45% 22%); }

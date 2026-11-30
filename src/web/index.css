@@ -1,0 +1,59 @@
+@import "tailwindcss";
+@import "@fontsource-variable/atkinson-hyperlegible-next";
+@import "@fontsource-variable/atkinson-hyperlegible-mono";
+@import "@fontsource-variable/big-shoulders-stencil";
+/* The design system's two-layer tokens (ADR 0015): primitives, then the semantic roles every component reads. */
+@import "./design/tokens.css";
+
+/* Below 1200px the Nav is a 56px icon rail (ADR 0014): `rail:` styles apply there. */
+@custom-variant rail (@media (width < 1200px));
+
+/* Tailwind's default faces are the design system's, and its two motions: a strip sliding in and a lamp's slow blink. */
+@theme {
+  --font-sans: var(--typeface-body);
+  --font-mono: var(--typeface-code);
+
+  --animate-strip-in: strip-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-lamp: lamp 1.6s ease-in-out infinite;
+
+  @keyframes strip-in {
+    from { transform: translateX(-10px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
+  @keyframes lamp {
+    50% { opacity: 0.35; }
+  }
+}
+
+html, body, #root { height: 100%; }
+body {
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--typeface-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "ss01";
+}
+
+/*
+ * The neutral focus ring (ADR 0011) for anything without its own. It sits in the base layer, so a component's
+ * `focusRing` (ds/focus.ts) or its own outline utilities win over it.
+ */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+::selection { background: var(--selection-text); }
+
+select, input, textarea { color-scheme: dark; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

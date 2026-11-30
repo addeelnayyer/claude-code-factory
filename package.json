@@ -1,0 +1,43 @@
+{
+  "name": "claude-code-factory",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run dev:server & bun run dev:web",
+    "dev:server": "bun --watch src/server/main.ts",
+    "dev:web": "vite",
+    "build": "vite build",
+    "start": "bun run build && bun src/server/main.ts",
+    "test": "bun test",
+    "test:flows": "bun scripts/test-flows.ts",
+    "flows:install": "playwright install --no-shell chromium",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-mono": "^5.3.0",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.0",
+    "@fontsource-variable/big-shoulders-stencil": "^5.3.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "hono": "^4.13.13",
+    "lucide-react": "^1.70.0",
+    "radix-ui": "^1.8.1",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "tailwind-merge": "^3.7.0",
+    "web-push": "^3.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@tailwindcss/vite": "4.1.11",
+    "@types/bun": "^1.4.3",
+    "@types/react": "19.1.8",
+    "@types/react-dom": "19.1.6",
+    "@types/web-push": "^3.6.4",
+    "@vitejs/plugin-react": "4.6.0",
+    "tailwindcss": "4.1.11",
+    "typescript": "5.8.3",
+    "vite": "7.0.4"
+  }
+}
