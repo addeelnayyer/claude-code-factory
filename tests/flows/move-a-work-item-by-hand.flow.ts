@@ -65,6 +65,8 @@ describe("Move a Work Item by hand", () => {
 
   test("while dragging, a Bucket that would refuse the card says why, and the card drops where it can go", async () => {
     const { flow, backlog, bucket, card } = await board();
+    // Held, so the card stays in Analyze rather than advancing as soon as its Run finishes.
+    flow.claude.hold();
     const refusal = "Work Items enter Features at its first Bucket, Analyze.";
     await expect(bucket("Resolved").getByText(refusal)).toHaveCount(0);
 
@@ -86,6 +88,8 @@ describe("Move a Work Item by hand", () => {
         { id: 102, title: "Auth service", type: "Task", state: "Active", project: "Web", assignedTo: "someone@example.com" },
       ],
     });
+    // Held, so once confirmed the card stays in Analyze rather than advancing as soon as its Run finishes.
+    flow.claude.hold();
 
     const declined = flow.answerConfirm({ accept: false });
     await card(backlog, "Login page").dragTo(bucket("Analyze"));

@@ -82,6 +82,8 @@ export function useFlows() {
         // Leave the app before closing, so the SSE stream ends while Playwright still tracks it: closing the context with
         // the stream open lets its response arrive after Playwright forgot the request, which breaks the browser connection.
         for (const open of context.pages()) await open.goto("about:blank").catch(() => {});
+        // Likewise, a refused request may still be in its route handler; closing under it breaks the connection too.
+        await context.unrouteAll({ behavior: "wait" });
         await context.close();
         await server.stop(true);
         await closeHarness();

@@ -60,8 +60,15 @@ describe("Follow a Sticky Notification", () => {
     expectValue(endpoint).toBe(ENDPOINT);
     expectValue(message.title).toContain("#1 Login page");
     expectValue(message.options.data).toEqual({ url: "/#/work-item/1" });
-    await deliver(flow, message);
-    await expect.poll(() => shownTags(flow)).toEqual([message.options.tag]);
+    // Under load, Chromium sometimes drops a push delivered this way, so it's delivered again until shown; one with the
+    // same tag replaces the last.
+    await expect
+      .poll(async () => {
+        const shown = await shownTags(flow);
+        if (!shown.length) await deliver(flow, message);
+        return shown;
+      })
+      .toEqual([message.options.tag]);
 
     // Clicking it opens the app at its target: the Board with the Work Item's drawer open, the address back on the Board.
     const target = new URL(message.options.data.url, flow.origin).hash;
