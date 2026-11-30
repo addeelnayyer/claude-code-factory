@@ -26,7 +26,8 @@ let browser: Promise<Browser> | undefined;
  */
 function sharedBrowser() {
   // Full Chromium in its new headless mode, not the headless shell, which answers "denied" to Notification.permission.
-  return (browser ??= chromium.launch({ channel: "chromium" }));
+  // No host resolves but 127.0.0.1, where the app is served, so nothing leaves the machine.
+  return (browser ??= chromium.launch({ channel: "chromium", args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"] }));
 }
 
 export type FlowOptions = Parameters<typeof createHarness>[0];
@@ -58,16 +59,14 @@ export function useFlows() {
       const context = await (await sharedBrowser()).newContext({ baseURL: origin });
       context.setDefaultTimeout(5_000);
 
-      // Nothing leaves the machine: a request to any other host is refused, and fails the test when it ends.
+      // Nothing leaves the machine (see `sharedBrowser`), and asking for any other host fails the test when it ends. The
+      // requests are only watched, not intercepted: intercepting them raced the context's close on Linux and broke the
+      // browser connection for the tests after.
       const offHost: string[] = [];
-      // Only off-host requests are intercepted, so the app's own (its SSE stream among them) go straight through.
-      await context.route(
-        url => url.origin !== origin,
-        route => {
-          offHost.push(route.request().url());
-          return route.abort("blockedbyclient");
-        },
-      );
+      context.on("request", request => {
+        const url = new URL(request.url());
+        if (/^https?:$/.test(url.protocol) && url.origin !== origin) offHost.push(request.url());
+      });
       const pageErrors: string[] = [];
       const page = await context.newPage();
       page.on("pageerror", e => pageErrors.push(e.message));
@@ -82,8 +81,6 @@ export function useFlows() {
         // Leave the app before closing, so the SSE stream ends while Playwright still tracks it: closing the context with
         // the stream open lets its response arrive after Playwright forgot the request, which breaks the browser connection.
         for (const open of context.pages()) await open.goto("about:blank").catch(() => {});
-        // Likewise, a refused request may still be in its route handler; closing under it breaks the connection too.
-        await context.unrouteAll({ behavior: "wait" });
         await context.close();
         await server.stop(true);
         await closeHarness();
