@@ -1,7 +1,8 @@
 // Where each Tracker's fallback personal access token lives: a variable in the Instance's environment, which is that
 // Instance's own, then the OS secret store (the Keychain on macOS, the Secret Service through `secret-tool` on Linux),
 // which every Instance shares. Headless Linux and WSL2 often have no Secret Service, so there the variable is the only
-// place; an Instance run by scripts/service.sh reads it from its environment file, CCF_ENV_FILE.
+// place; an Instance run by scripts/service.sh reads it from its environment file, CCF_ENV_FILE, and restarts with
+// CCF_RESTART_COMMAND to read it again.
 import { runCommand, type CommandRunner } from "./credentials.ts";
 
 /** One Tracker's fallback PAT: its name in the OS secret store, and the environment variable that may hold it instead. */
@@ -45,7 +46,7 @@ export function createPatStore({
       if (store) return store.setUp(pat);
       const file = env.CCF_ENV_FILE;
       if (!file) return `export ${pat.envVar}=<your token>`;
-      const restart = env.CCF_INSTANCE_NAME ? ` && systemctl --user restart claude-code-factory-${env.CCF_INSTANCE_NAME}.service` : "";
+      const restart = env.CCF_RESTART_COMMAND ? ` && ${env.CCF_RESTART_COMMAND}` : "";
       return `echo '${pat.envVar}=<your token>' >> ${file} && chmod 600 ${file}${restart}`;
     },
   };

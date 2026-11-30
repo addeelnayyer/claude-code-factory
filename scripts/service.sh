@@ -93,11 +93,12 @@ EOF
   ;;
 Linux)
   command -v systemctl >/dev/null || die "systemctl isn't on PATH (under WSL2, set systemd=true in /etc/wsl.conf and restart WSL)"
-  UNITS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+  CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
+  UNITS_DIR="$CONFIG_DIR/systemd/user"
   unit() { echo "claude-code-factory-$1.service"; }
   unit_file() { echo "$UNITS_DIR/$(unit "$1")"; }
   # The Instance's own environment, read at start if it exists: where it keeps its own PATs (CCF_ADO_PAT, CCF_GITHUB_PAT).
-  env_file() { echo "${XDG_CONFIG_HOME:-$HOME/.config}/claude-code-factory/$1.env"; }
+  env_file() { echo "$CONFIG_DIR/claude-code-factory/$1.env"; }
   # Unit values keep specifiers (%) literal. Environment= is double-quoted, with backslashes and quotes escaped; ExecStart
   # also keeps variables ($) literal; a path setting takes the path as it is.
   literal() { printf '%s' "$1" | sed -e 's/%/%%/g'; }
@@ -124,6 +125,7 @@ Environment=$(quoted "CCF_DATA_DIR=$(data_dir "$name")")
 Environment=$(quoted "CLAUDE_CONFIG_DIR=$CLAUDE_DIR")
 Environment=$(quoted "AZURE_CONFIG_DIR=$AZURE_DIR")
 Environment=$(quoted "CCF_ENV_FILE=$(env_file "$name")")
+Environment=$(quoted "CCF_RESTART_COMMAND=systemctl --user restart $(unit "$name")")
 EnvironmentFile=-$(literal "$(env_file "$name")")
 Restart=always
 RestartSec=10
@@ -142,8 +144,7 @@ EOF
   restart_service() { systemctl --user restart "$(unit "$1")"; }
   status_of() {
     local state pid
-    state="$(systemctl --user show -p ActiveState --value "$(unit "$1")")"
-    pid="$(systemctl --user show -p MainPID --value "$(unit "$1")")"
+    { read -r state; read -r pid; } < <(systemctl --user show -p ActiveState -p MainPID --value "$(unit "$1")") || true
     echo "${state:-unknown}$([[ "${pid:-0}" != 0 ]] && echo " (pid $pid)")"
   }
   log_hint() { echo "journalctl --user -u $(unit "$1")"; }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { localDay, ROLLING_DAYS, sameScope, type CreationCutoff, type RollingDays } from "../../server/settings.ts";
+import type { Tracker } from "../../server/tracker.ts";
 import { api, type Settings, type UnblockingStates, type UnblockingTypeOptions } from "../api.ts";
 import { enablePush, pushState, type PushState } from "../push.ts";
 import { Field, FieldGroup } from "./form.tsx";
@@ -23,7 +24,7 @@ export function SettingsView() {
   const [cutoffDate, setCutoffDate] = useState("");
   const [unblockingStates, setUnblockingStates] = useState<UnblockingStates>({});
   const [azLogin, setAzLogin] = useState("az login");
-  const [patSetup, setPatSetup] = useState<{ ado: string; github: string } | null>(null);
+  const [patSetup, setPatSetup] = useState<Record<Tracker, string> | null>(null);
   const [saved, setSaved] = useState<Settings | null>(null);
   const [status, setStatus] = useState<{ ok: boolean; message: string } | null>(null);
 

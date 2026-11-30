@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createPatStore, type PatStore } from "../src/server/pat-store.ts";
+import type { PatStore } from "../src/server/pat-store.ts";
+import { fakePatStore } from "./support/fake-pat-store.ts";
 import type { PushMessage } from "../src/server/push/sender.ts";
 import { join } from "node:path";
 import { createScratch } from "./support/git-repo.ts";
@@ -86,7 +87,7 @@ describe("The Tracker Connection", () => {
   });
 
   test("on Linux without a Secret Service, is fixed by setting the PAT in the Instance's environment", async () => {
-    await setUp({ pats: createPatStore({ run: async () => ({ exitCode: 1, stdout: "" }), platform: "linux", env: {}, has: () => false }) });
+    await setUp({ pats: fakePatStore("linux") });
     h.ado.failWith(SIGNED_OUT, "signed-out");
     await refresh();
     expect((await ado()).fixes).toEqual(["az login", "export CCF_ADO_PAT=<your token>"]);

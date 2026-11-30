@@ -3,14 +3,17 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { serveStatic } from "hono/bun";
+import { createCredentialProvider } from "./ado/credentials.ts";
 import { createHttpAdoGateway } from "./ado/http-gateway.ts";
 import { createSoundChimePlayer } from "./chime-player.ts";
+import { createGitHubCredentialProvider } from "./github/credentials.ts";
 import { createHttpGitHubGateway } from "./github/http-gateway.ts";
 import { createApp } from "./app.ts";
 import { createClaudeAllowlistProposer } from "./claude/claude-proposer.ts";
 import { createCliModelSource } from "./claude/cli-models.ts";
 import { createCliClaudeRunner } from "./claude/cli-runner.ts";
 import { createCliSignInCheck } from "./claude/sign-in.ts";
+import { runCommand } from "./credentials.ts";
 import { openDatabase } from "./db.ts";
 import { createPatStore } from "./pat-store.ts";
 import { createWebPushSender } from "./push/web-push-sender.ts";
@@ -29,16 +32,21 @@ mkdirSync(dataDir, { recursive: true });
 
 const db = openDatabase(join(dataDir, "claude-code-factory.sqlite"));
 const claude = createCliClaudeRunner();
+// One PAT store, so the gateways look where the board's setup commands say to put the PAT.
+const pats = createPatStore();
 const app = createApp({
   db,
-  trackers: { ado: createHttpAdoGateway(), github: createHttpGitHubGateway() },
+  trackers: {
+    ado: createHttpAdoGateway(createCredentialProvider(runCommand, pats)),
+    github: createHttpGitHubGateway(createGitHubCredentialProvider(runCommand, pats)),
+  },
   claude,
   proposer: createClaudeAllowlistProposer(claude),
   models: createCliModelSource(),
   signIn: createCliSignInCheck(),
   push: createWebPushSender(db),
   chime: createSoundChimePlayer(),
-  pats: createPatStore(),
+  pats,
   instanceName,
 });
 const webRoot = join(repoRoot, "dist/web");

@@ -1,5 +1,6 @@
 import { createApp } from "../../src/server/app.ts";
-import { createPatStore, type PatStore } from "../../src/server/pat-store.ts";
+import type { PatStore } from "../../src/server/pat-store.ts";
+import { fakePatStore } from "./fake-pat-store.ts";
 import { isActive, STARTED_SQL, type RunStatus } from "../../src/server/board.ts";
 import { openDatabase } from "../../src/server/db.ts";
 import { DEFAULT_CHIME_INTERVAL, type CreationCutoff } from "../../src/server/settings.ts";
@@ -57,7 +58,7 @@ export async function createHarness(
     signIn,
     push,
     chime,
-    pats: opts.pats ?? createPatStore({ run: async () => ({ exitCode: 1, stdout: "" }), platform: "darwin" }),
+    pats: opts.pats ?? fakePatStore("darwin"),
     instanceName: opts.instanceName,
     minuteMs: opts.minuteMs,
     stop: stopPolling.signal,

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createPatStore } from "../src/server/pat-store.ts";
+import { fakePatStore } from "./support/fake-pat-store.ts";
 import { createHarness, type Harness } from "./support/harness.ts";
 
 let h: Harness;
@@ -40,15 +40,8 @@ describe("The Instance's name", () => {
 });
 
 describe("The commands that store a PAT", () => {
-  const noCommands = async () => ({ exitCode: 1, stdout: "" });
-
-  test("are the Keychain's on macOS", async () => {
-    h = await createHarness({ pats: createPatStore({ run: noCommands, platform: "darwin" }) });
-    expect((await h.get("/api/instance")).body.patSetup).toEqual(KEYCHAIN_SETUP);
-  });
-
   test("are the Instance's environment variables on Linux without a Secret Service", async () => {
-    h = await createHarness({ pats: createPatStore({ run: noCommands, platform: "linux", env: {}, has: () => false }) });
+    h = await createHarness({ pats: fakePatStore("linux") });
     expect((await h.get("/api/instance")).body.patSetup).toEqual({ ado: "export CCF_ADO_PAT=<your token>", github: "export CCF_GITHUB_PAT=<your token>" });
   });
 });

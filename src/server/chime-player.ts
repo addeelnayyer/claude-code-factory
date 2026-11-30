@@ -35,9 +35,9 @@ export function createSoundChimePlayer({
 } = {}): ChimePlayer {
   const choice = SOUNDS[platform];
   const player = choice?.players.map(which).find(path => path !== null);
-  const sound = choice && exists(choice.sound) ? choice.sound : undefined;
+  const cmd = player && choice && exists(choice.sound) ? [player, choice.sound] : null;
   return {
-    available: Boolean(player && sound),
-    play: () => player && sound && spawn([player, sound]),
+    available: cmd !== null,
+    play: () => cmd && spawn(cmd),
   };
 }

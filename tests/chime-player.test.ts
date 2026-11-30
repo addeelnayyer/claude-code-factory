@@ -9,7 +9,7 @@ function machine(platform: NodeJS.Platform, { programs = [] as string[], files =
   const player = createSoundChimePlayer({
     platform,
     which: cmd => (programs.includes(cmd) ? `/usr/bin/${cmd}` : null),
-    exists: path => files.includes(path) || programs.some(p => path === `/usr/bin/${p}`),
+    exists: path => files.includes(path),
     spawn: cmd => void ran.push(cmd),
   });
   return { player, ran };

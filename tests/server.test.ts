@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { networkInterfaces } from "node:os";
 import { createApp } from "../src/server/app.ts";
 import { openDatabase } from "../src/server/db.ts";
-import { createPatStore } from "../src/server/pat-store.ts";
+import { fakePatStore } from "./support/fake-pat-store.ts";
 import { startServer } from "../src/server/server.ts";
 import { FakeAdoGateway } from "./support/fake-ado.ts";
 import { FakeChimePlayer } from "./support/fake-chime.ts";
@@ -26,7 +26,7 @@ test("the server listens on 127.0.0.1 only", async () => {
     signIn: new FakeSignInCheck(),
     push: new FakePushSender(),
     chime: new FakeChimePlayer(),
-    pats: createPatStore({ run: async () => ({ exitCode: 1, stdout: "" }), platform: "darwin" }),
+    pats: fakePatStore("darwin"),
   });
   const server = startServer(app, { port: 0 });
   stop = () => server.stop(true);

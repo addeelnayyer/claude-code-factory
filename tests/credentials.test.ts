@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createCredentialProvider, type CommandRunner } from "../src/server/ado/credentials.ts";
 import { createGitHubCredentialProvider } from "../src/server/github/credentials.ts";
 import { createPatStore } from "../src/server/pat-store.ts";
+import { fakePatStore } from "./support/fake-pat-store.ts";
 import { TrackerError } from "../src/server/tracker.ts";
 
 type Cli<T> = T | "logged out" | "not installed";
@@ -192,17 +193,18 @@ describe("The PAT fallback", () => {
   });
 
   test("names the setup command for each kind of machine", () => {
-    const run: CommandRunner = async () => ({ exitCode: 1, stdout: "" });
     const pat = { service: "svc", account: "acct", envVar: "CCF_X_PAT" };
-    expect(createPatStore({ run, platform: "darwin" }).setupCommand(pat)).toBe("security add-generic-password -U -s svc -a acct -w");
-    expect(linux(run).setupCommand(pat)).toBe("secret-tool store --label=svc service svc account acct");
-    expect(linux(run, { secretTool: false }).setupCommand(pat)).toBe("export CCF_X_PAT=<your token>");
+    expect(fakePatStore("darwin").setupCommand(pat)).toBe("security add-generic-password -U -s svc -a acct -w");
+    expect(fakePatStore("linux", { secretTool: true }).setupCommand(pat)).toBe("secret-tool store --label=svc service svc account acct");
+    expect(fakePatStore("linux").setupCommand(pat)).toBe("export CCF_X_PAT=<your token>");
   });
 
   test("for a service Instance without a Secret Service, names its environment file and restarts it", () => {
-    const run: CommandRunner = async () => ({ exitCode: 1, stdout: "" });
-    const env = { CCF_ENV_FILE: "/home/me/.config/claude-code-factory/work.env", CCF_INSTANCE_NAME: "work" };
-    expect(linux(run, { env, secretTool: false }).setupCommand({ service: "svc", account: "acct", envVar: "CCF_X_PAT" })).toBe(
+    const env = {
+      CCF_ENV_FILE: "/home/me/.config/claude-code-factory/work.env",
+      CCF_RESTART_COMMAND: "systemctl --user restart claude-code-factory-work.service",
+    };
+    expect(fakePatStore("linux", { env }).setupCommand({ service: "svc", account: "acct", envVar: "CCF_X_PAT" })).toBe(
       "echo 'CCF_X_PAT=<your token>' >> /home/me/.config/claude-code-factory/work.env && chmod 600 /home/me/.config/claude-code-factory/work.env" +
         " && systemctl --user restart claude-code-factory-work.service",
     );
