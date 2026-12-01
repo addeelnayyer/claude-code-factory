@@ -43,6 +43,7 @@ describe("Board", () => {
 | `reload()` | Reloads the page itself (not just its hash route), waiting for the service worker as `open` does. Use it rather than `page.reload`, e.g. to see what survives a reload. |
 | `choose(combobox, option)` | Opens the combobox named `combobox` and clicks the option whose whole name is `option`. |
 | `answerConfirm({ accept })` | Answers the next Confirm, the app's `alertdialog`: presses its action, or Cancel when `accept: false`. Call it before the click; once the Confirm has closed it resolves with the message, its question then its detail. It answers a native `confirm` the same way, though the app raises none; unanswered native dialogs are dismissed. |
+| `holdNext(path)` | Holds the next request to the app whose path matches the regex until you call the function it returns, so you see the page while the request is in flight; that function fails if nothing was held. The server holds it: use it rather than `page.route`, which misses requests once the service worker is involved. |
 | `notifications("granted" \| "denied")` | What the browser says about notification permission. Call before `open`. |
 | `expect` | Playwright's assertions; each retries for up to 5s, so a live update over SSE needs no sleep. Use `bun:test`'s `expect` for plain values. |
 | `eventually(check, message?)` | Waits until a condition on the fakes or the API holds, for things the page doesn't show. |

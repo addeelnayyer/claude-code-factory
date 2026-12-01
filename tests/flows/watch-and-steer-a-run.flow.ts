@@ -56,7 +56,8 @@ describe("Watch and steer a Run", () => {
 
     await box.fill("Run only tests/a.test.ts.");
     await transcript.getByRole("button", { name: "Send Next" }).click();
-    await expect(transcript.getByText("Run only tests/a.test.ts.")).toBeVisible();
+    // In the Transcript, not the Nudge box, which may still hold the text until the send lands.
+    await expect(transcript.getByRole("log", { name: "Transcript" }).getByText("Run only tests/a.test.ts.")).toBeVisible();
     await expect(mark("waiting")).toBeVisible();
     await expect(box).toHaveValue("");
     await transcript.getByRole("button", { name: "Withdraw" }).click();

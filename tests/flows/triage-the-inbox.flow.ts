@@ -53,17 +53,6 @@ async function boardNeedingTheUser() {
   return { flow, asking, push, finishTidyCi };
 }
 
-/** Holds the browser's next request to `path` until the returned function is called, so a test sees the page while it's in flight. */
-async function holdNext(flow: Flow, path: RegExp) {
-  let release!: () => void;
-  const released = new Promise<void>(resolve => (release = resolve));
-  await flow.page.route(path, async route => {
-    await released;
-    await route.continue();
-  }, { times: 1 });
-  return release;
-}
-
 describe("Triage the Inbox", () => {
   test("the Inbox is at #/inbox and behind Inbox in the Nav", async () => {
     const flow = await flows.start();
@@ -101,10 +90,10 @@ describe("Triage the Inbox", () => {
     await expect(page.getByRole("heading", { name: "Login page" })).toBeHidden();
 
     // Failed: Retry starts another Run in the same Bucket; the row hides while the request is in flight.
-    const retrying = await holdNext(flow, /\/api\/work-items\/2\/retry$/);
+    const retrying = flow.holdNext(/\/api\/work-items\/2\/retry$/);
     await page.getByRole("button", { name: "Retry Analyze" }).click();
     await expect(page.getByRole("heading", { name: "Logout" })).toBeHidden();
-    retrying();
+    await retrying();
     await flow.claude.nextRun();
     await expect(page.getByRole("heading", { name: "Logout" })).toBeHidden();
 
@@ -124,10 +113,10 @@ describe("Triage the Inbox", () => {
 
     await finishTidyCi();
     await expect(page.getByRole("heading", { name: "Tidy CI" })).toBeVisible();
-    const dismissing = await holdNext(flow, /\/api\/runs\/\d+\/dismiss$/);
+    const dismissing = flow.holdNext(/\/api\/runs\/\d+\/dismiss$/);
     await page.getByRole("button", { name: "Dismiss" }).click();
     await expect(page.getByRole("heading", { name: "Tidy CI" })).toBeHidden();
-    dismissing();
+    await dismissing();
     await flow.eventually(async () => (await workItem(flow, 5))?.run.dismissed === true, "#5 Dismissed");
     expectValue(await flow.bucketOf(5)).toBe("Tidy");
 
@@ -140,10 +129,10 @@ describe("Triage the Inbox", () => {
     await flow.open("#/inbox");
     const page = flow.page;
 
-    const moving = await holdNext(flow, /\/api\/work-items\/3\/placement$/);
+    const moving = flow.holdNext(/\/api\/work-items\/3\/placement$/);
     await page.getByRole("button", { name: "Run Closed →" }).click();
     await expect(page.getByRole("heading", { name: "Signup form" })).toBeHidden();
-    moving();
+    await moving();
 
     await expect(page.getByRole("heading", { name: "Signup form" })).toBeVisible();
     await expect(page.getByText("#3: Azure DevOps didn't set #3 to Closed: TF401320: Closing needs a reviewer.")).toBeVisible();

@@ -5,6 +5,7 @@ import { afterEach } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, expect as playwrightExpect, type Browser, type Dialog } from "@playwright/test";
+import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
 import { startServer } from "../../../src/server/server.ts";
 import { createScratch } from "../../support/git-repo.ts";
@@ -53,7 +54,16 @@ export function useFlows() {
       const { close: closeHarness, ...app } = await createHarness(opts);
       app.app.use("/*", serveStatic({ root: webRoot }));
       app.app.get("*", serveStatic({ path: join(webRoot, "index.html") })); // client-side routes
-      const server = startServer(app.app, { port: 0 });
+      // In front of the app, so `holdNext` can hold a request before the app sees it.
+      const holds: { path: RegExp; hold: () => Promise<void> }[] = [];
+      const front = new Hono();
+      front.use("*", async (c, next) => {
+        const i = holds.findIndex(h => h.path.test(new URL(c.req.url).pathname));
+        if (i >= 0) await holds.splice(i, 1)[0]!.hold();
+        await next();
+      });
+      front.all("*", c => app.app.fetch(c.req.raw, c.env));
+      const server = startServer(front, { port: 0 });
       const origin = `http://${server.hostname}:${server.port}`;
 
       const context = await (await sharedBrowser()).newContext({ baseURL: origin });
@@ -151,6 +161,21 @@ export function useFlows() {
               },
             );
           }),
+        /**
+         * Holds the next request to the app whose path matches `path` until the returned function is called, so a test sees
+         * the page while it's in flight. The function fails if no request was held. The server holds it, not the browser:
+         * once the app's service worker is involved, Playwright doesn't reliably see the page's requests to route them.
+         */
+        holdNext(path: RegExp) {
+          let held = false;
+          let release!: () => void;
+          const released = new Promise<void>(resolve => (release = resolve));
+          holds.push({ path, hold: () => ((held = true), released) });
+          return async () => {
+            await expect.poll(() => held, { message: `no request to ${path} was held` }).toBe(true);
+            release();
+          };
+        },
         /** Sets what the browser answers about notifications for the app: granted, or denied. Call before `open`. */
         async notifications(permission: "granted" | "denied") {
           if (permission === "granted") return context.grantPermissions(["notifications"], { origin });
